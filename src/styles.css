@@ -21,3 +21,4 @@ textarea { width: 100%; box-sizing: border-box; min-height: 60px; }
 .modal > div { background: #1b1330; border: 1px solid #4b3a85; border-radius: 10px; padding: 20px; width: 460px; max-height: 90vh; overflow: auto; }
 .modal label { display: block; margin: 12px 0 4px; color: #b9a8e0; }
 .modal .art { width: 140px; margin: 0 auto 12px; }
+.divider { border: 0; border-top: 2px solid #c9a94e; margin: 24px 0 12px; opacity: .7; }

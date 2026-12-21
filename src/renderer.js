@@ -132,7 +132,7 @@ function interpret(cards, question, forWhom) {
   return parts.join('\n\n');
 }
 
-const interpHtml = (t) => `<h3 style="margin-bottom:4px">Interpretation</h3>${esc(t).split('\n\n').map((p) => `<p>${p}</p>`).join('')}`;
+const interpHtml = (t) => `<hr class="divider"><h3 style="margin-bottom:4px">Interpretation</h3>${esc(t).split('\n\n').map((p) => `<p>${p}</p>`).join('')}`;
 
 function cardTile(c, position, reversed) {
   return `<div class="card" style="cursor:default"><div class="edited">${esc(position)}</div>

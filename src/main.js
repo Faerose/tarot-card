@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const store = require('./store');
@@ -17,12 +17,49 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+let manualCheck = false;
+
+async function updateNow() {
+  if (!app.isPackaged) {
+    dialog.showMessageBox(win, { type: 'info', message: 'Updates only work in the installed app.', detail: 'You are running a development copy.' });
+    return;
+  }
+  manualCheck = true;
+  send('update-status', 'Checking for updates…');
+  try {
+    const r = await autoUpdater.checkForUpdates();
+    if (!r || !r.isUpdateAvailable) {
+      manualCheck = false;
+      send('update-status', '');
+      dialog.showMessageBox(win, { type: 'info', message: 'You are up to date.', detail: `Tarot Card ${app.getVersion()} is the latest version.` });
+    }
+  } catch (e) {
+    manualCheck = false;
+    send('update-status', '');
+    dialog.showMessageBox(win, { type: 'error', message: 'Could not check for updates.', detail: e.message });
+  }
+}
+
+function buildMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'File', submenu: [{ role: 'quit' }] },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] },
+    {
+      label: 'Help',
+      submenu: [
+        { label: 'Update now', click: updateNow },
+        { type: 'separator' },
+        { label: `Version ${app.getVersion()}`, enabled: false },
+      ],
+    },
+  ]));
 }
 
 function setupAutoUpdate() {
@@ -31,7 +68,14 @@ function setupAutoUpdate() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-available', (i) => send('update-status', `Downloading update ${i.version}…`));
-  autoUpdater.on('update-downloaded', (i) => send('update-status', `Update ${i.version} ready. It installs when you restart.`));
+  autoUpdater.on('update-downloaded', async (i) => {
+    send('update-status', `Update ${i.version} ready. It installs when you restart.`);
+    if (manualCheck) {
+      manualCheck = false;
+      const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Restart now', 'Later'], defaultId: 0, message: `Version ${i.version} is ready.`, detail: 'Restart Tarot Card to finish updating.' });
+      if (r.response === 0) autoUpdater.quitAndInstall();
+    }
+  });
   autoUpdater.on('error', (e) => send('update-status', `Update check failed: ${e.message}`));
   autoUpdater.checkForUpdates().catch(() => {});
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
@@ -154,6 +198,7 @@ ipcMain.handle('history:delete', (_e, id) => {
 });
 
 app.whenReady().then(() => {
+  buildMenu();
   createWindow();
   setupAutoUpdate();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
