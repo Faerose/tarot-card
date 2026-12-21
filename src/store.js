@@ -44,6 +44,8 @@ function storeImage(deckId, cardId, srcPath) {
 }
 
 // Merge a deck with the user's meaning/image overrides and inline images.
+const TEXT_FIELDS = ['upright', 'reversed', 'keywords', 'description', 'advice', 'love', 'career'];
+
 function resolveDeck(data, deck) {
   const ov = data.overrides[deck.id] || {};
   return {
@@ -58,7 +60,12 @@ function resolveDeck(data, deck) {
         group: c.group,
         upright: o.upright ?? c.upright,
         reversed: o.reversed ?? c.reversed,
-        edited: o.upright !== undefined || o.reversed !== undefined,
+        keywords: o.keywords ?? c.keywords ?? '',
+        description: o.description ?? c.description ?? '',
+        advice: o.advice ?? c.advice ?? '',
+        love: o.love ?? c.love ?? '',
+        career: o.career ?? c.career ?? '',
+        edited: TEXT_FIELDS.some((k) => o[k] !== undefined),
         image: imageDataUrl(o.image || c.image),
       };
     }),
@@ -69,4 +76,5 @@ function allDecks(data) {
   return [defaultDeck, ...data.decks];
 }
 
-module.exports = { load, save, storeImage, resolveDeck, allDecks, defaultDeck };
+module.exports = {
+  TEXT_FIELDS, load, save, storeImage, resolveDeck, allDecks, defaultDeck };

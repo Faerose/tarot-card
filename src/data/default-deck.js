@@ -110,7 +110,8 @@
     });
   });
 
-  const cards = majors.concat(minors).map((c, i) => ({ id: `default-${i}`, ...c }));
+  const details = typeof module !== 'undefined' && module.exports ? require('./card-details.js') : root.CARD_DETAILS;
+  const cards = majors.concat(minors).map((c, i) => ({ id: `default-${i}`, ...c, ...(details[c.name] || {}) }));
 
   const deck = {
     id: 'default',

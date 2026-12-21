@@ -73,7 +73,7 @@ ipcMain.handle('decks:import', async () => {
       const imgSrc = path.resolve(path.dirname(src), c.image);
       if (fs.existsSync(imgSrc)) image = store.storeImage(id, cid, imgSrc);
     }
-    return { id: cid, name: String(c.name || `Card ${i + 1}`), group: c.group || '', upright: c.upright || '', reversed: c.reversed || '', image };
+    return { id: cid, name: String(c.name || `Card ${i + 1}`), group: c.group || '', upright: c.upright || '', reversed: c.reversed || '', keywords: c.keywords || '', description: c.description || '', advice: c.advice || '', love: c.love || '', career: c.career || '', image };
   });
   const data = store.load();
   data.decks.push({ id, name: String(raw.name), cards });
@@ -91,17 +91,19 @@ ipcMain.handle('decks:delete', (_e, id) => {
 });
 
 // Save your own meanings for a card (works on the default deck too).
-ipcMain.handle('cards:setMeaning', (_e, deckId, cardId, upright, reversed) => {
+ipcMain.handle('cards:setMeaning', (_e, deckId, cardId, fields) => {
   const data = store.load();
   data.overrides[deckId] = data.overrides[deckId] || {};
-  data.overrides[deckId][cardId] = { ...data.overrides[deckId][cardId], upright, reversed };
+  const clean = {};
+  for (const k of store.TEXT_FIELDS) if (typeof fields[k] === 'string') clean[k] = fields[k];
+  data.overrides[deckId][cardId] = { ...data.overrides[deckId][cardId], ...clean };
   store.save(data);
 });
 
 ipcMain.handle('cards:resetMeaning', (_e, deckId, cardId) => {
   const data = store.load();
   const o = (data.overrides[deckId] || {})[cardId];
-  if (o) { delete o.upright; delete o.reversed; }
+  if (o) for (const k of store.TEXT_FIELDS) delete o[k];
   store.save(data);
 });
 
@@ -119,7 +121,7 @@ ipcMain.handle('cards:setImage', async (_e, deckId, cardId) => {
 ipcMain.handle('decks:exportTemplate', async () => {
   const r = await dialog.showSaveDialog(win, { title: 'Save deck template', defaultPath: 'my-deck.json', filters: [{ name: 'Deck', extensions: ['json'] }] });
   if (r.canceled) return false;
-  const tpl = { name: 'My Deck', cards: [{ name: 'The Fool', group: 'Major Arcana', upright: 'Your meaning', reversed: 'Your reversed meaning', image: 'images/the-fool.png' }] };
+  const tpl = { name: 'My Deck', cards: [{ name: 'The Fool', group: 'Major Arcana', upright: 'Your meaning', reversed: 'Your reversed meaning', keywords: 'optional, comma, separated', description: 'optional longer definition', advice: 'optional', love: 'optional', career: 'optional', image: 'images/the-fool.png' }] };
   fs.writeFileSync(r.filePath, JSON.stringify(tpl, null, 2));
   return true;
 });
