@@ -49,6 +49,53 @@ function shuffleDraw(n, total) {
   return idx.slice(0, n).map((i) => ({ i, reversed: rnd(2) === 1 }));
 }
 
+
+const SUIT_THEME = {
+  Wands: 'action, drive and creativity',
+  Cups: 'feelings and relationships',
+  Swords: 'thoughts, communication and conflict',
+  Pentacles: 'work, money and the practical side of life',
+};
+
+const firstSentence = (t) => (String(t).split(/(?<=[.!?])\s/)[0] || '').replace(/[.]+$/, '');
+const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+// Builds a written reading from the cards, positions and your meanings. Works offline.
+function interpret(cards, question, forWhom) {
+  const n = cards.length;
+  const parts = [];
+  const intro = [forWhom ? `For ${forWhom}` : 'This pull', question ? `on the question "${question}"` : ''].filter(Boolean).join(' ');
+  parts.push(`${intro}: ${n === 1 ? 'a single card was drawn.' : `${n} cards were drawn.`}`);
+
+  const bits = cards.map((c) => `${c.position}: ${c.name}${c.reversed ? ' (reversed)' : ''} points to ${lc(firstSentence(c.meaning))}.`);
+  parts.push(bits.join(' '));
+
+  const majors = cards.filter((c) => c.group === 'Major Arcana').length;
+  if (cards.some((c) => c.group)) {
+    if (majors / n >= 0.5 && n > 1) parts.push(`${majors} of the ${n} cards are Major Arcana, so this reading touches on significant, life-shaping themes.`);
+    else if (majors === 0 && n > 2) parts.push('There are no Major Arcana cards, so the focus is on everyday matters you have a lot of say in.');
+    const counts = {};
+    cards.forEach((c) => { if (SUIT_THEME[c.group]) counts[c.group] = (counts[c.group] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] >= 2 && top[1] / n >= 0.3) parts.push(`${top[0]} appear ${top[1]} times, which puts the spotlight on ${SUIT_THEME[top[0]]}.`);
+  }
+
+  const rev = cards.filter((c) => c.reversed).length;
+  if (n > 1) {
+    if (rev === 0) parts.push('Every card is upright, so the energy is flowing openly.');
+    else if (rev / n >= 0.5) parts.push(`${rev} of the ${n} cards are reversed, suggesting blocks, delays or inner work to do before things move.`);
+    else parts.push(`${rev} reversed card${rev > 1 ? 's' : ''} point${rev === 1 ? 's' : ''} to where the energy is held back or turned inward.`);
+  }
+
+  const last = cards[n - 1];
+  if (n === 3) parts.push(`Taken together, the story runs from ${cards[0].name} in the past, through ${cards[1].name} now, toward ${last.name}.`);
+  else if (n === 10) parts.push(`The outcome card, ${last.name}${last.reversed ? ' (reversed)' : ''}, shows where this is heading if nothing changes.`);
+  parts.push('Treat this as a prompt for reflection rather than a prediction, and add your own intuition.');
+  return parts.join('\n\n');
+}
+
+const interpHtml = (t) => `<h3 style="margin-bottom:4px">Interpretation</h3>${esc(t).split('\n\n').map((p) => `<p>${p}</p>`).join('')}`;
+
 function cardTile(c, position, reversed) {
   return `<div class="card" style="cursor:default"><div class="edited">${esc(position)}</div>
     <div style="${reversed ? 'transform:rotate(180deg)' : ''}">${art(c)}</div>
@@ -79,15 +126,19 @@ async function renderPull() {
     const drawn = shuffleDraw(spread.positions.length, deck.cards.length);
     const cards = drawn.map((d, k) => {
       const c = deck.cards[d.i];
-      return { cardId: c.id, name: c.name, position: spread.positions[k], reversed: d.reversed, meaning: d.reversed ? c.reversed : c.upright };
+      return { cardId: c.id, name: c.name, group: c.group, position: spread.positions[k], reversed: d.reversed, meaning: d.reversed ? c.reversed : c.upright };
     });
+    const forWhom = form.querySelector('#who').value;
+    const question = form.querySelector('#q').value;
+    const interpretation = interpret(cards, question, forWhom);
     const saved = await window.tarot.history.add({
       spread: spread.name, deckId: deck.id, deckName: deck.name,
-      forWhom: form.querySelector('#who').value, question: form.querySelector('#q').value, notes: '', cards,
+      forWhom, question, notes: '', cards, interpretation,
     });
     result.innerHTML = `<p class="edited">Saved to history · ${esc(fmt(saved.date))}</p>
       <div class="grid">${cards.map((c, k) => cardTile(deck.cards[drawn[k].i], c.position, c.reversed)).join('')}</div>
       ${meaningList(cards)}
+      ${interpHtml(interpretation)}
       <label>Notes</label><textarea id="notes" placeholder="Your notes about this pull"></textarea>
       <div class="bar"><button id="saveNotes">Save notes</button></div>`;
     result.querySelector('#saveNotes').onclick = async (e) => {
@@ -120,6 +171,7 @@ async function showPull(h) {
     <label>Question</label><input id="q" value="${esc(h.question)}" style="width:100%;box-sizing:border-box">
     <div class="grid" style="margin-top:12px">${h.cards.map((c) => cardTile(byId[c.cardId] || { name: c.name }, c.position, c.reversed)).join('')}</div>
     ${meaningList(h.cards)}
+    ${h.interpretation ? interpHtml(h.interpretation) : ''}
     <label>Notes</label><textarea id="notes">${esc(h.notes)}</textarea>
     <div class="bar" style="margin-top:12px"><button id="save">Save</button><button id="del" class="danger">Delete pull</button><button id="close">Close</button></div>
   </div></div>`);
