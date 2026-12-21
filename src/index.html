@@ -7,10 +7,11 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header><h1>Tarot Card</h1><span id="version"></span></header>
-  <main>
-    <p>Welcome. Spreads, decks and history are coming in the next steps.</p>
-  </main>
+  <header>
+    <h1>Tarot Card</h1><span id="version"></span>
+    <nav><button data-tab="decks" class="active">Decks</button></nav>
+  </header>
+  <main id="view"></main>
   <footer><span id="update-status"></span></footer>
   <script src="renderer.js"></script>
 </body>

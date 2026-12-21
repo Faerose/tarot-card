@@ -1,5 +1,7 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const store = require('./store');
 const { autoUpdater } = require('electron-updater');
 
 let win;
@@ -37,6 +39,90 @@ function setupAutoUpdate() {
 
 ipcMain.handle('app-version', () => app.getVersion());
 ipcMain.handle('restart-to-update', () => autoUpdater.quitAndInstall());
+
+ipcMain.handle('decks:list', () => {
+  const data = store.load();
+  return { active: data.activeDeck, decks: store.allDecks(data).map((d) => ({ id: d.id, name: d.name, builtIn: !!d.builtIn, count: d.cards.length })) };
+});
+
+ipcMain.handle('decks:get', (_e, id) => {
+  const data = store.load();
+  const deck = store.allDecks(data).find((d) => d.id === id) || store.defaultDeck;
+  return store.resolveDeck(data, deck);
+});
+
+ipcMain.handle('decks:setActive', (_e, id) => {
+  const data = store.load();
+  data.activeDeck = id;
+  store.save(data);
+});
+
+// Import a deck from a deck.json file. Card images are optional and are
+// resolved relative to the JSON file. Format: { name, cards: [{ name, upright, reversed, image? }] }
+ipcMain.handle('decks:import', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Import deck (deck.json)', filters: [{ name: 'Deck', extensions: ['json'] }], properties: ['openFile'] });
+  if (r.canceled) return null;
+  const src = r.filePaths[0];
+  const raw = JSON.parse(fs.readFileSync(src, 'utf8'));
+  if (!raw.name || !Array.isArray(raw.cards) || !raw.cards.length) throw new Error('deck.json needs a "name" and a non-empty "cards" list.');
+  const id = 'deck-' + Date.now();
+  const cards = raw.cards.map((c, i) => {
+    const cid = `${id}-${i}`;
+    let image;
+    if (c.image) {
+      const imgSrc = path.resolve(path.dirname(src), c.image);
+      if (fs.existsSync(imgSrc)) image = store.storeImage(id, cid, imgSrc);
+    }
+    return { id: cid, name: String(c.name || `Card ${i + 1}`), group: c.group || '', upright: c.upright || '', reversed: c.reversed || '', image };
+  });
+  const data = store.load();
+  data.decks.push({ id, name: String(raw.name), cards });
+  data.activeDeck = id;
+  store.save(data);
+  return id;
+});
+
+ipcMain.handle('decks:delete', (_e, id) => {
+  const data = store.load();
+  data.decks = data.decks.filter((d) => d.id !== id);
+  delete data.overrides[id];
+  if (data.activeDeck === id) data.activeDeck = 'default';
+  store.save(data);
+});
+
+// Save your own meanings for a card (works on the default deck too).
+ipcMain.handle('cards:setMeaning', (_e, deckId, cardId, upright, reversed) => {
+  const data = store.load();
+  data.overrides[deckId] = data.overrides[deckId] || {};
+  data.overrides[deckId][cardId] = { ...data.overrides[deckId][cardId], upright, reversed };
+  store.save(data);
+});
+
+ipcMain.handle('cards:resetMeaning', (_e, deckId, cardId) => {
+  const data = store.load();
+  const o = (data.overrides[deckId] || {})[cardId];
+  if (o) { delete o.upright; delete o.reversed; }
+  store.save(data);
+});
+
+ipcMain.handle('cards:setImage', async (_e, deckId, cardId) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose card picture', filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }], properties: ['openFile'] });
+  if (r.canceled) return false;
+  const data = store.load();
+  data.overrides[deckId] = data.overrides[deckId] || {};
+  const rel = store.storeImage(deckId, cardId, r.filePaths[0]);
+  data.overrides[deckId][cardId] = { ...data.overrides[deckId][cardId], image: rel };
+  store.save(data);
+  return true;
+});
+
+ipcMain.handle('decks:exportTemplate', async () => {
+  const r = await dialog.showSaveDialog(win, { title: 'Save deck template', defaultPath: 'my-deck.json', filters: [{ name: 'Deck', extensions: ['json'] }] });
+  if (r.canceled) return false;
+  const tpl = { name: 'My Deck', cards: [{ name: 'The Fool', group: 'Major Arcana', upright: 'Your meaning', reversed: 'Your reversed meaning', image: 'images/the-fool.png' }] };
+  fs.writeFileSync(r.filePath, JSON.stringify(tpl, null, 2));
+  return true;
+});
 
 app.whenReady().then(() => {
   createWindow();
