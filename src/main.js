@@ -124,6 +124,33 @@ ipcMain.handle('decks:exportTemplate', async () => {
   return true;
 });
 
+ipcMain.handle('history:list', () => store.load().history || []);
+
+ipcMain.handle('history:add', (_e, entry) => {
+  const data = store.load();
+  data.history = data.history || [];
+  const saved = { ...entry, id: 'pull-' + Date.now(), date: new Date().toISOString() };
+  data.history.unshift(saved);
+  store.save(data);
+  return saved;
+});
+
+ipcMain.handle('history:update', (_e, id, patch) => {
+  const data = store.load();
+  const h = (data.history || []).find((x) => x.id === id);
+  if (h) {
+    for (const k of ['forWhom', 'question', 'notes']) if (k in patch) h[k] = String(patch[k]);
+    store.save(data);
+  }
+  return h || null;
+});
+
+ipcMain.handle('history:delete', (_e, id) => {
+  const data = store.load();
+  data.history = (data.history || []).filter((x) => x.id !== id);
+  store.save(data);
+});
+
 app.whenReady().then(() => {
   createWindow();
   setupAutoUpdate();
