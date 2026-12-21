@@ -1,23 +1,41 @@
 name: Release Windows installer
 
-# Pushing a tag like v0.1.1 builds the .exe installer and publishes it as a
-# GitHub Release. Installed copies of the app detect that release and update.
+# Every push to main builds the .exe installer and publishes a GitHub Release
+# named after the version in package.json. If that version already has a
+# release, nothing happens, so bump "version" in package.json to ship an update.
+# Installed copies of the app detect the new release and update themselves.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
-      - run: npm run release
+      - name: Check whether this version is already released
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version already released, skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.skip == 'false'
+        run: npm ci
+      - if: steps.check.outputs.skip == 'false'
+        run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

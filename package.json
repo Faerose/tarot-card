@@ -20,15 +20,25 @@
   "build": {
     "appId": "com.faerose.tarotcard",
     "productName": "Tarot Card",
-    "files": ["src/**/*", "package.json"],
-    "win": { "target": "nsis" },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false
     },
     "publish": [
-      { "provider": "github", "owner": "Faerose", "repo": "tarot-card" }
+      {
+        "provider": "github",
+        "owner": "Faerose",
+        "repo": "tarot-card",
+        "releaseType": "release"
+      }
     ]
   }
 }
