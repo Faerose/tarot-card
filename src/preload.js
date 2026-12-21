@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('tarot', {
     exportTemplate: () => ipcRenderer.invoke('decks:exportTemplate'),
   },
   cards: {
-    setMeaning: (d, c, u, r) => ipcRenderer.invoke('cards:setMeaning', d, c, u, r),
+    setMeaning: (d, c, fields) => ipcRenderer.invoke('cards:setMeaning', d, c, fields),
     resetMeaning: (d, c) => ipcRenderer.invoke('cards:resetMeaning', d, c),
     setImage: (d, c) => ipcRenderer.invoke('cards:setImage', d, c),
   },
